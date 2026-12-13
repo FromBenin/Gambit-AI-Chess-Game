@@ -1,0 +1,1075 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#111116">
+  <title>Gambit — AI Chess</title>
+  <style>:root {
+  color-scheme: dark;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+  --bg:#111116;
+  --muted:#aaa9ba;
+  --line:#32313d;
+  --surface:#1d1d26;
+  --accent:#b6a1ff;
+  --light:#edeaf7;
+  --dark:#8981b6;
+  --header:76px;
+  --rail:clamp(320px,26vw,382px);
+  --board:min(704px,calc(100vw - var(--rail) - 94px),max(444px,calc(100dvh - var(--header) - 174px)));
+  --gap:clamp(20px,2.4vw,38px);
+  --bar:62px;
+}
+[data-theme=green]{--light:#e2eadc;--dark:#81a18d}
+[data-theme=blue]{--light:#dfeaf3;--dark:#7994b4}
+[data-theme=tan]{--light:#f4e0cb;--dark:#b78768}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:#f7f6fc;min-height:100dvh}
+button,select,input{font:inherit;color:inherit;cursor:pointer}
+button,nav,.top,h1,h3,.player,.tools,.timeline,.clock,.who,.dialog-title,.log-title,.choices,.avatar,.identity,.sub,.captures,.empty{display:flex;align-items:center}
+button{background:none;border:0;justify-content:center;padding:0;gap:9px;font-weight:550;transition:background .16s,color .16s,transform .16s;border-radius:9px;touch-action:manipulation}
+button:disabled{cursor:default;color:#707083}
+button:not(:disabled):hover{background:#ffffff0d;color:white}
+button:not(:disabled):active{transform:scale(.97)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+svg{display:block;pointer-events:none;flex:none}
+.defs{position:absolute;width:0;height:0;overflow:hidden}
+.icon{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round}
+h1,h2,h3,p{margin:0}
+[hidden]{display:none!important}
+header{border-bottom:1px solid #2c2b35;background:#16161d}
+.top{height:var(--header);justify-content:space-between;margin:auto;width:min(1152px,92vw)}
+h1{font-size:26px;letter-spacing:-1.1px;gap:11px;font-weight:700}
+h1 svg{color:#b19aff;width:34px}
+nav{gap:8px}
+.icon-btn{width:38px;height:38px;color:#c4c3d2}
+.icon-btn .icon{width:21px;height:21px}
+.divider{background:var(--line);height:24px;width:1px;margin:0 13px 0 10px}
+.primary{background:#ae97fa;color:#181229;font-size:15px;font-weight:650;min-height:42px;padding:0 19px;letter-spacing:-.2px}
+.primary:not(:disabled):hover{background:#c2b0ff;color:#17132a}
+.primary .icon{stroke-width:2.4}
+main{display:grid;grid-template-columns:var(--board) var(--rail);gap:var(--gap);width:max-content;margin:auto;padding:20px 0;min-height:calc(100dvh - var(--header) - 1px);align-content:center}
+.match{display:grid;grid-template-rows:var(--bar) var(--board) var(--bar)}
+.player{justify-content:space-between;gap:10px;padding:0 2px}
+#above{padding-bottom:12px}
+#below{padding-top:12px}
+.identity{gap:12px;min-width:0}
+.avatar{width:44px;height:44px;border-radius:13px;justify-content:center;flex:none;background:#24364a;color:#9fcfff}
+.avatar.ai{background:#362e51;color:#c3adff}
+.avatar .icon{width:26px;height:26px}
+.who{font-size:17px;letter-spacing:-.3px;font-weight:620;gap:8px}
+.badge{background:#372e50;color:#c2adff;font-size:11px;letter-spacing:.2px;padding:2px 6px;border-radius:5px;font-weight:650}
+.sub{gap:6px;color:var(--muted);font-size:13px;margin-top:4px}
+.dot{width:11px;height:11px;border-radius:50%;background:#f4f3fb;border:1px solid #ffffff44}
+.dot.black{background:#262632;border-color:#848396}
+.captures{margin-left:4px;font-size:12px}
+.captures svg{width:18px;margin-left:-4px;fill:currentColor;stroke:var(--bg);stroke-width:2}
+.captures span{margin-left:4px}
+.clock{background:#23232e;border:1px solid var(--line);height:39px;border-radius:9px;gap:9px;justify-content:center;min-width:104px;color:#bbbaca;font-size:20px;font-weight:600;letter-spacing:.4px;font-variant-numeric:tabular-nums;padding:0 10px}
+.clock .icon{width:17px}
+.clock.active{background:#352e50;color:#d8caff;border-color:#554879}
+#board{display:grid;grid-template:repeat(8,1fr)/repeat(8,1fr);border-radius:11px;overflow:hidden;isolation:isolate;box-shadow:0 10px 30px #0002;position:relative;user-select:none;-webkit-user-select:none;container-type:inline-size;touch-action:manipulation}
+#board .square{border-radius:0;position:relative;background:var(--light);color:var(--dark);transition:none;transform:none;min-width:0;min-height:0}
+#board .dark{background:var(--dark);color:var(--light)}
+.square:focus-visible{outline:3px solid #6143ad;outline-offset:-3px}
+.square.own{cursor:grab;touch-action:none}
+.square.own .man{cursor:grab}
+.square:not(.own,.target){cursor:default}
+.square:before,.target.show:after{position:absolute;content:"";pointer-events:none}
+.square:before{inset:0}
+.square.recent:before{background:#ffe66470}
+.square.selected:before{background:#f5d957a8}
+.square.suggested:before{background:#69e5c780;box-shadow:inset 0 0 0 4px #298e7e}
+.square.checked:before{background:radial-gradient(#ef4556 0,#ee53528a 50%,transparent 78%)}
+.target.show:after{width:29%;height:29%;border-radius:50%;background:#23164c43}
+.target.capture.show:after{width:86%;height:86%;background:none;border:.76cqw solid #3c245764}
+.square.over:before,.square.target:hover:before{box-shadow:inset 0 0 0 4px #fff9}
+.coord{position:absolute;font-size:clamp(10px,2cqw,14px);font-weight:650;pointer-events:none}
+.rank{left:5%;top:4%}
+.file{right:6%;bottom:3%}
+.man{position:absolute;left:6.5%;top:6.5%;width:87%;height:87%;stroke:#171623;stroke-width:2.1;fill:url(#ivory);stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 1.5px 0 #27203938)}
+.man.black{fill:url(#ebony);stroke:#14131d}
+.etch{fill:none;stroke:var(--etch,#211f2d);stroke-width:1.95}
+.black{--etch:#c1bed4}
+.ghost{position:fixed;z-index:10;pointer-events:none;filter:drop-shadow(0 8px 6px #14142255)}
+aside{display:flex;flex-direction:column;gap:16px;height:calc(var(--board) + 2 * var(--bar));padding:3px 0}
+.panel,.hero{background:var(--surface);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.hero{position:relative;isolation:isolate;display:flex;align-items:center;padding:0 6.3%;height:clamp(108px,16.5vh,154px);border-color:#ffffff16;flex:none}
+.landscape{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
+.hero h2{font-size:clamp(24px,2.1vw,30px);font-weight:660;letter-spacing:-.9px;text-shadow:0 1px 5px #20143377}
+.hero p{font-size:14px;margin-top:8px;color:#ded9f4;max-width:19ch;line-height:1.35}
+h3{gap:10px;font-size:16px;font-weight:600;letter-spacing:-.25px}
+h3 .icon{color:var(--accent)}
+.difficulty{padding:19px 20px 20px;flex:none}
+.choices{gap:4px;background:#14141c;border:1px solid #ffffff08;padding:4px;border-radius:11px;margin-top:15px}
+.choices button{height:35px;flex:1;color:#b4b3c2;font-weight:550;font-size:14px;border-radius:7px;gap:7px}
+.choices button[aria-pressed=true]{background:#493d70;color:#e1d7ff;box-shadow:inset 0 0 0 1px #705baf}
+.bars{display:flex;gap:2px;align-items:flex-end;height:13px}
+.bars i{background:currentColor;width:3px;height:5px;border-radius:1px}
+.bars i:nth-child(2){height:9px}
+.bars i:nth-child(3){height:13px}
+.bars .dim{opacity:.25}
+.log{flex:1;min-height:0;display:flex;flex-direction:column}
+.log-title{padding:0 12px 0 20px;justify-content:space-between;min-height:58px;border-bottom:1px solid var(--line)}
+.log-title .icon-btn .icon{width:17px}
+.moves{flex:1;overflow:auto;scrollbar-width:thin;scrollbar-color:#47465b transparent}
+.empty{height:100%;justify-content:center;flex-direction:column;gap:8px;text-align:center;color:#9392a7;font-size:14px}
+.empty svg{width:58px;height:52px;fill:#45435a;stroke:#191923;stroke-width:2.5;stroke-linejoin:round;--etch:#272633}
+.empty strong{font-weight:550;color:#c4c3d3;font-size:15px}
+.row{display:grid;grid-template-columns:44px 1fr 1fr;align-items:center;font-size:15px;padding:4px 12px;color:#e3e2ef}
+.row:nth-child(even){background:#ffffff03}
+.row span{text-align:center;color:#9493a4;font-size:13px}
+.row button{padding:8px 12px;justify-content:flex-start;border-radius:6px}
+.row [aria-current=true]{background:#3c335b;color:#d5c5ff}
+.timeline,.tools{justify-content:space-around;border-top:1px solid var(--line);padding:7px 12px;gap:4px}
+.timeline button,.tools button{flex:1;height:36px;color:#d7d5e3}
+.timeline button:disabled,.tools button:disabled{color:#676678}
+.timeline .icon{width:19px}
+.tools{padding:10px 6px;flex:none}
+.tools button{height:42px;font-size:14px;position:relative}
+.tools button+button:before{content:"";height:22px;width:1px;position:absolute;left:-2px;background:#383844}
+.tools .icon{width:19px}
+.tools button:not(:disabled) .icon{color:var(--accent)}
+dialog{width:min(390px,94vw);background:#21212c;border:1px solid #403e50;border-radius:20px;padding:24px;box-shadow:0 24px 90px #0008;color:white}
+dialog::backdrop{background:#070711ad;backdrop-filter:blur(5px)}
+.dialog-title{justify-content:space-between;margin-bottom:14px}
+dialog h2{font-size:23px;letter-spacing:-.65px}
+dialog label{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:52px;font-size:15px}
+select{padding:9px;border-radius:9px;background:#15151e;border:1px solid #434253;font-size:14px;max-width:62%}
+input{width:19px;height:19px;accent-color:var(--accent)}
+dialog p{font-size:13px;color:#bebbcf;margin-top:16px}
+dialog .primary{width:100%;margin-top:24px}
+#promoteChoices{display:flex;gap:8px}
+#promoteChoices button{flex:1;aspect-ratio:1;position:relative;background:var(--dark)}
+#promoteChoices button:hover{background:var(--accent)}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);padding:12px 18px;border-radius:12px;background:#403756;color:#fff;box-shadow:0 6px 22px #0005;font-size:14px;pointer-events:none;width:max-content;max-width:95vw}
+@media (max-height:760px) and (min-width:861px){
+  :root{--header:64px;--bar:53px;--board:min(calc(100vw - var(--rail) - 80px),max(432px,calc(100dvh - 205px)))}
+  main{padding:14px 0}
+  .avatar{width:37px;height:37px;border-radius:10px}
+  .who{font-size:16px}
+  .sub{margin-top:2px}
+  aside{gap:12px}
+  .difficulty{padding:13px 16px}
+  .choices{margin-top:10px}
+  .log-title{min-height:48px}
+  .tools,.timeline{padding-block:5px}
+  .hero{height:110px}
+}
+@media (max-width:860px){
+  :root{--header:64px;--board:min(94vw,600px);--bar:56px}
+  h1{font-size:22px;gap:7px}
+  h1 svg{width:28px}
+  nav{gap:4px}
+  .divider{display:none}
+  .primary{padding:0 12px;min-height:38px;font-size:14px;gap:4px}
+  .icon-btn{width:34px}
+  .top{width:var(--board)}
+  main{grid-template-columns:var(--board);padding:14px 0 24px;gap:14px;min-height:0}
+  .avatar{width:39px;height:39px}
+  .identity{gap:8px}
+  .who{font-size:16px}
+  .sub{margin-top:2px}
+  .captures svg{width:14px;margin-left:-7px}
+  .clock{min-width:88px;font-size:17px;height:35px;gap:5px}
+  aside{gap:12px;height:auto;padding:0}
+  .tools{order:-1;padding-block:4px}
+  .hero{height:120px}
+  .landscape{width:min(100%,370px);left:auto}
+  .hero{background:#27243e}
+  .log{min-height:268px;flex:none;height:310px}
+  .difficulty{padding:16px}
+  .coord{font-size:clamp(8px,2cqw,12px)}
+}
+@media(max-width:380px){
+  h1{font-size:19px}
+  .icon-btn{width:30px}
+  .captures svg{width:11px;margin-left:-7px}
+  .primary{font-size:13px;padding-inline:8px}
+  .hero{padding:0 14px;height:104px}
+  .choices button{font-size:13px}
+}
+</style>
+</head>
+<body>
+  <svg xmlns="http://www.w3.org/2000/svg" class="defs" aria-hidden="true">
+<defs>
+  <linearGradient id="ivory" x2=".22" y2="1">
+    <stop stop-color="#fff"/><stop offset=".62" stop-color="#fffefa"/><stop offset="1" stop-color="#e7e6f2"/>
+  </linearGradient>
+  <linearGradient id="ebony" x2=".2" y2="1">
+    <stop stop-color="#3d3c50"/><stop offset=".65" stop-color="#222131"/><stop offset="1" stop-color="#161521"/>
+  </linearGradient>
+  <g id="base">
+    <path d="M13 45Q32 42 51 45L55 53Q56 57 52 57H12Q8 57 9 53Z"/>
+    <path class="etch" d="M13 48Q32 46 51 48"/>
+  </g>
+  <g id="piece1">
+    <path d="M15 51Q15 47 20 44Q25 40 25 32Q19 31 22 27L25 24A10 10 0 1 1 39 24L42 27Q45 31 39 32Q39 40 44 44Q49 47 49 51L51 54Q52 57 49 57H15Q12 57 13 54Z"/>
+    <path class="etch" d="M24 31Q32 30 40 31M16 51Q32 49 48 51"/>
+  </g>
+  <g id="piece2">
+    <path d="M14 48C15 37 32 35 32 24L25 29L21 30L17 35Q15 37 12 35L7 31Q6 29 9 25L19 14L20 10L24 10L23 4Q29 5 33 10Q50 11 51 34L52 48Z"/>
+    <path class="etch" d="M33 11Q46 19 44 42M32 24L33 21M11 30L13 28M20 19L23 17"/>
+    <use href="#base"/>
+  </g>
+  <g id="piece3">
+    <path d="M21 36Q10 26 26 15L30 12A4.5 4.5 0 1 1 34 12Q56 28 43 36L41 39Q41 44 50 46L14 46Q23 44 23 39Z"/>
+    <path class="etch" d="M40 18L31 28M19 34Q32 31 45 34M22 39Q32 37 42 39"/>
+    <use href="#base"/>
+  </g>
+  <g id="piece4">
+    <path d="M11 9H20V16H27V9H37V16H44V9H53V23L46 29L47 42L51 46H13L17 42L18 29L11 23Z"/>
+    <path class="etch" d="M12 23H52M18 29H46M17 41H47"/>
+    <use href="#base"/>
+  </g>
+  <g id="piece5">
+    <path d="M8 17L20 29L20 11L28 27L32 8L36 27L44 11L44 29L56 17L47 38L48 45Q32 42 16 45L17 38Z"/>
+    <circle cx="8" cy="16" r="3.3"/><circle cx="20" cy="10" r="3.3"/><circle cx="32" cy="7" r="3.3"/><circle cx="44" cy="10" r="3.3"/><circle cx="56" cy="16" r="3.3"/>
+    <path class="etch" d="M16 35Q32 30 48 35M17 40Q32 35 47 40"/>
+    <use href="#base"/>
+  </g>
+  <g id="piece6">
+    <path d="M30 4H34V9H40V13H34V19H30V13H24V9H30Z"/>
+    <path d="M18 45L17 39Q0 21 15 19Q21 18 27 24Q25 16 32 16Q39 16 37 24Q43 18 49 19Q64 21 47 39L46 45Z"/>
+    <path class="etch" d="M27 24Q32 31 32 34Q32 31 37 24M16 37Q32 31 48 37M18 42Q32 37 46 42"/>
+    <use href="#base"/>
+  </g>
+</defs>
+</svg>
+
+  <svg class="defs" aria-hidden="true"><defs>
+    <g id="sound"><path d="M3 9h4l5-4v14l-5-4H3ZM16 8a6 6 0 0 1 0 8M19 5a10 10 0 0 1 0 14"/></g>
+    <g id="muted"><path d="M3 9h4l5-4v14l-5-4H3ZM16 10l5 5m0-5-5 5"/></g>
+    <g id="gear"><path d="m10 2-.6 2.3-2 .9L5.2 4 2.7 8.2l1.8 1.6v4.4l-1.8 1.6L5.2 20l2.2-1.2 2 .9L10 22h4l.6-2.3 2-.9 2.2 1.2 2.5-4.2-1.8-1.6V9.8l1.8-1.6L18.8 4l-2.2 1.2-2-.9L14 2Z"/><circle cx="12" cy="12" r="3.5"/></g>
+    <path id="plus" d="M12 5v14M5 12h14"/>
+    <path id="close" d="M6 6l12 12M18 6 6 18"/>
+    <g id="clock"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></g>
+    <g id="bot"><path d="M12 7V4M3 12H2v4h1m18-4h1v4h-1"/><rect x="4" y="7" width="16" height="13" rx="5"/><path d="M9 13v2m6-2v2"/></g>
+    <g id="person"><circle cx="12" cy="8" r="4"/><path d="M4 20v-1c0-6 16-6 16 0v1"/></g>
+    <g id="levels"><path d="M3 18a10 10 0 1 1 18 0M12 14l5-6"/><circle cx="12" cy="14" r="1.5"/></g>
+    <path id="history" d="M3 5v5h5m-5 0a9 9 0 1 1 1 7M12 7v5l3 2"/>
+    <g id="copy"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5V4a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2v9a1 1 0 0 0 1 1h1"/></g>
+    <path id="first" d="M6 5v14m11-13-6 6 6 6"/>
+    <path id="prev" d="M15 6l-6 6 6 6"/>
+    <path id="next" d="M9 6l6 6-6 6"/>
+    <path id="last" d="M18 5v14M7 6l6 6-6 6"/>
+    <path id="undo" d="M9 5 3 11l6 6M4 11h10q7 0 7 8"/>
+    <path id="hint" d="M9 17c0-3-4-3-4-8a7 7 0 1 1 14 0c0 5-4 5-4 8ZM10 21h4"/>
+    <path id="flip" d="M3 8h17l-4-4M21 16H4l4 4"/>
+    <path id="pause" d="M8 5v14m8-14v14"/>
+    <path id="play" d="M6 4v16l13-8Z"/>
+  </defs></svg>
+  <header>
+    <div class="top">
+      <h1><svg viewBox="0 0 40 42" aria-hidden="true">
+        <path fill="currentColor" d="M15 2l9 4c10 2 14 12 13 25l-1 4H9c0-7 6-10 11-13l1-5-4 5-5 1-4 4-6-5 10-14 4-1Z"/>
+        <path fill="#111116" d="M12 14l5-3-1 4-5 2ZM22 9q14 4 11 22h-4q5-13-7-22Z"/>
+        <path stroke="currentColor" stroke-width="3.7" stroke-linecap="round" d="M9 39h28"/>
+      </svg>Gambit</h1>
+      <nav aria-label="Game menu">
+        <button id="audio" class="icon-btn" aria-label="Mute sound" title="Mute sound"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#sound"/></svg></button>
+        <button id="settings" class="icon-btn" aria-label="Settings" title="Settings"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#gear"/></svg></button>
+        <span class="divider"></span>
+        <button id="new" class="primary"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#plus"/></svg> New game</button>
+      </nav>
+    </div>
+  </header>
+  <main>
+    <section class="match" aria-label="Chess game">
+      <div class="player" id="above"></div>
+      <div id="board" role="group" aria-label="Chessboard"></div>
+      <div class="player" id="below"></div>
+    </section>
+    <aside aria-label="Game controls">
+      <section class="hero" aria-live="polite">
+        <svg class="landscape" viewBox="0 0 400 152" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
+  <defs>
+    <linearGradient id="sky" x2="0.92" y2=".5">
+      <stop stop-color="#26243e"/><stop offset=".57" stop-color="#443879"/><stop offset="1" stop-color="#9985e7"/>
+    </linearGradient>
+    <linearGradient id="haze" x2="0" y2="1">
+      <stop stop-color="#e7b6f9" stop-opacity="0"/><stop offset="1" stop-color="#e7b6f9"/>
+    </linearGradient>
+    <radialGradient id="glow">
+      <stop stop-color="#fff6d8" stop-opacity=".8"/><stop offset="1" stop-color="#fff6d8" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="shade">
+      <stop stop-color="#27243e"/><stop offset=".36" stop-color="#27243e" stop-opacity=".88"/><stop offset=".74" stop-color="#27243e" stop-opacity="0"/>
+    </linearGradient>
+    <path id="pine" d="M0 0L-3 11L-1 10L-5 17L-2 16L-7 24L-3 23L-8 32H8L3 23L7 24L2 16L5 17L1 10L3 11Z"/>
+    <path id="star" d="M0 -4L.8 -.8L4 0L.8 .8L0 4L-.8 .8L-4 0L-.8 -.8Z"/>
+    <g id="spire">
+      <path d="M-5 0V-35L0 -53L5 -35V0Z"/>
+      <path fill="#7665b3" d="M-5 0V-35L-1 -37V0Z"/>
+      <path d="M-8 -33L-3 -44L0 -58L3 -44L8 -33Z"/>
+      <path fill="#fce3ad" d="M-3 -29H-1V-24H-3ZM1 -19H2V-15H1Z"/>
+    </g>
+  </defs>
+  <path fill="url(#sky)" d="M0 0H400V152H0Z"/>
+  <path fill="url(#haze)" d="M0 32H400V116H0Z"/>
+  <circle fill="url(#glow)" cx="292" cy="56" r="75"/>
+  <circle fill="#fff1d8" cx="292" cy="56" r="29"/>
+  <g fill="#fff4eb">
+    <use href="#star" x="231" y="31"/><use href="#star" x="378" y="41"/><use href="#star" x="170" y="62"/>
+    <path d="M185 47l47 -32 -42 31Z" opacity=".55"/>
+    <circle cx="137.0" cy="1.1" r="1.0" opacity="0.6"/><circle cx="240.6" cy="61.0" r="0.3" opacity="0.6"/><circle cx="341.8" cy="34.9" r="0.6" opacity="0.7"/><circle cx="152.5" cy="9.6" r="0.4" opacity="0.6"/><circle cx="394.5" cy="30.0" r="0.5" opacity="0.4"/><circle cx="391.9" cy="74.3" r="0.5" opacity="0.6"/><circle cx="304.5" cy="63.8" r="0.3" opacity="0.6"/><circle cx="277.4" cy="59.2" r="0.3" opacity="0.5"/><circle cx="251.1" cy="37.7" r="0.4" opacity="0.6"/><circle cx="153.3" cy="51.3" r="0.6" opacity="0.9"/><circle cx="314.1" cy="22.7" r="0.5" opacity="0.8"/><circle cx="176.8" cy="50.6" r="0.3" opacity="0.7"/><circle cx="204.2" cy="6.6" r="0.5" opacity="0.7"/><circle cx="347.7" cy="28.9" r="0.4" opacity="0.7"/><circle cx="157.6" cy="76.4" r="0.3" opacity="0.4"/><circle cx="312.6" cy="26.6" r="0.8" opacity="0.7"/><circle cx="189.8" cy="18.4" r="1.1" opacity="0.9"/><circle cx="393.7" cy="52.1" r="0.9" opacity="0.4"/><circle cx="255.0" cy="35.0" r="0.7" opacity="0.9"/><circle cx="258.9" cy="78.4" r="0.7" opacity="0.8"/><circle cx="148.2" cy="8.0" r="0.4" opacity="0.7"/><circle cx="345.8" cy="8.2" r="0.5" opacity="0.9"/><circle cx="264.8" cy="20.2" r="0.6" opacity="0.6"/><circle cx="208.6" cy="57.3" r="0.5" opacity="0.6"/><circle cx="343.8" cy="13.4" r="0.3" opacity="0.9"/><circle cx="334.0" cy="21.2" r="0.4" opacity="0.8"/><circle cx="206.2" cy="51.6" r="0.9" opacity="0.7"/><circle cx="135.8" cy="43.5" r="0.5" opacity="0.8"/><circle cx="213.7" cy="26.1" r="0.8" opacity="0.7"/><circle cx="150.5" cy="65.3" r="0.9" opacity="0.9"/><circle cx="180.6" cy="4.4" r="1.0" opacity="0.8"/><circle cx="336.8" cy="0.6" r="0.7" opacity="0.8"/><circle cx="215.5" cy="16.2" r="0.9" opacity="0.7"/><circle cx="140.7" cy="58.4" r="0.8" opacity="0.6"/><circle cx="338.0" cy="26.9" r="0.7" opacity="0.4"/><circle cx="222.5" cy="22.5" r="1.0" opacity="0.9"/><circle cx="136.7" cy="47.9" r="1.0" opacity="0.5"/><circle cx="280.0" cy="79.8" r="0.7" opacity="0.8"/><circle cx="334.1" cy="29.4" r="1.0" opacity="0.8"/><circle cx="240.4" cy="72.1" r="0.7" opacity="0.6"/><circle cx="251.7" cy="33.7" r="1.1" opacity="0.8"/><circle cx="184.5" cy="64.3" r="0.8" opacity="0.4"/><circle cx="321.9" cy="6.4" r="0.9" opacity="0.6"/><circle cx="216.6" cy="30.9" r="0.3" opacity="0.9"/><circle cx="250.8" cy="34.8" r="0.5" opacity="0.5"/><circle cx="362.9" cy="24.3" r="1.1" opacity="0.7"/><circle cx="209.8" cy="16.6" r="0.3" opacity="0.8"/><circle cx="302.5" cy="56.3" r="0.7" opacity="0.8"/><circle cx="182.8" cy="17.9" r="0.3" opacity="0.8"/><circle cx="245.7" cy="13.1" r="1.0" opacity="0.4"/><circle cx="146.8" cy="57.1" r="0.9" opacity="0.6"/><circle cx="274.4" cy="13.2" r="1.0" opacity="0.8"/><circle cx="159.2" cy="51.1" r="0.7" opacity="0.8"/><circle cx="285.4" cy="7.9" r="0.9" opacity="0.7"/><circle cx="159.3" cy="68.9" r="0.8" opacity="0.5"/><circle cx="355.8" cy="75.0" r="1.0" opacity="0.6"/><circle cx="258.8" cy="32.6" r="0.8" opacity="0.6"/><circle cx="181.8" cy="10.8" r="0.7" opacity="0.7"/><circle cx="162.7" cy="27.9" r="0.6" opacity="0.8"/><circle cx="264.5" cy="23.2" r="0.7" opacity="0.4"/><circle cx="264.9" cy="20.6" r="1.1" opacity="0.8"/><circle cx="356.8" cy="50.8" r="0.4" opacity="0.5"/><circle cx="137.1" cy="37.1" r="0.8" opacity="0.8"/><circle cx="370.2" cy="63.0" r="0.9" opacity="0.5"/><circle cx="359.0" cy="78.3" r="0.8" opacity="0.5"/>
+  </g>
+  <g fill="#f1c9f6" opacity=".6">
+    <path d="M234 62L260 58L268 59L277 56L300 61ZM307 73L330 68H357L366 65L386 67L400 62V72ZM130 81L189 74L218 77L231 79Z"/>
+  </g>
+  <path fill="#8873cd" d="M0 107L90 62L181 98L213 73L228 84L253 68L277 85L286 80L293 86L329 62L362 83L391 60L400 69V152H0Z"/>
+  <path fill="#c2a3f3" d="M253 68L277 85L258 78L264 85L249 75L244 79ZM213 73L228 84L212 78L204 81Z"/>
+  <path fill="#6455a9" d="M0 112L115 90L170 110L190 97L201 98L225 87L264 106L307 79L345 106L382 81L400 76V152H0Z"/>
+  <path fill="#493f8b" d="M0 127L127 119L160 105L170 108L194 93L228 110L248 112L273 122L307 96L343 92L391 89L400 85V152H0Z"/>
+  <g fill="#292354">
+    <use href="#spire" transform="translate(312 101) scale(.87)"/>
+    <use href="#spire" transform="translate(348 99) scale(.91)"/>
+    <path d="M314 101V69L324 55L343 70V101Z"/>
+    <use href="#spire" transform="translate(329 94) scale(1.31)"/>
+    <path d="M329 23V12L346 15L329 18" fill="#f5c3ed"/>
+    <path d="M329 11V31" stroke="#282056"/>
+    <path d="M301 101V86L314 82L322 69L329 78L341 69L355 84V99Z"/>
+    <use href="#spire" transform="translate(302 104) scale(.59)"/>
+    <use href="#spire" transform="translate(342 102) scale(.68)"/>
+    <use href="#spire" transform="translate(357 101) scale(.56)"/>
+    <path fill="#fcd6a2" d="M318 84H320V89H318ZM324 84H326V89H324ZM331 88H333V92H331ZM348 89H350V94H348Z"/>
+  </g>
+  <path fill="#30285d" d="M0 152V113L120 104L211 132L243 129L263 122L275 110L296 105L300 99L320 95L333 96L357 94L367 104L381 103L400 91V152Z"/>
+  <path fill="#51448f" d="M257 140L275 110L296 105L300 99L320 95L309 101L304 112L292 115L284 131L287 113L278 119ZM309 127L315 107L328 101L319 108Z"/>
+  <g fill="#292451"><use href="#pine" transform="translate(110.0 104.3) scale(0.41)"/><use href="#pine" transform="translate(115.6 88.5) scale(0.96)"/><use href="#pine" transform="translate(118.8 75.8) scale(1.39)"/><use href="#pine" transform="translate(121.3 78.2) scale(1.33)"/><use href="#pine" transform="translate(125.7 87.7) scale(1.06)"/><use href="#pine" transform="translate(129.6 107.8) scale(0.44)"/><use href="#pine" transform="translate(134.6 96.7) scale(0.84)"/><use href="#pine" transform="translate(140.3 113.1) scale(0.35)"/><use href="#pine" transform="translate(142.7 108.1) scale(0.53)"/><use href="#pine" transform="translate(148.4 90.5) scale(1.14)"/><use href="#pine" transform="translate(151.7 87.1) scale(1.27)"/><use href="#pine" transform="translate(157.0 90.5) scale(1.20)"/><use href="#pine" transform="translate(162.8 90.3) scale(1.25)"/><use href="#pine" transform="translate(166.0 94.2) scale(1.15)"/><use href="#pine" transform="translate(169.7 93.3) scale(1.20)"/><use href="#pine" transform="translate(173.5 102.3) scale(0.94)"/><use href="#pine" transform="translate(175.9 107.6) scale(0.79)"/><use href="#pine" transform="translate(179.4 94.8) scale(1.23)"/><use href="#pine" transform="translate(182.8 119.0) scale(0.47)"/><use href="#pine" transform="translate(185.1 96.6) scale(1.21)"/><use href="#pine" transform="translate(188.6 128.0) scale(0.23)"/><use href="#pine" transform="translate(191.9 112.9) scale(0.74)"/><use href="#pine" transform="translate(197.2 127.2) scale(0.31)"/><use href="#pine" transform="translate(199.6 111.8) scale(0.83)"/><use href="#pine" transform="translate(203.1 113.9) scale(0.79)"/><use href="#pine" transform="translate(207.2 110.8) scale(0.92)"/><use href="#pine" transform="translate(209.3 107.2) scale(1.05)"/><use href="#pine" transform="translate(212.4 101.0) scale(1.27)"/><use href="#pine" transform="translate(216.3 132.9) scale(0.27)"/><use href="#pine" transform="translate(221.9 98.4) scale(1.43)"/><use href="#pine" transform="translate(224.3 131.9) scale(0.36)"/><use href="#pine" transform="translate(230.0 118.1) scale(0.68)"/><use href="#pine" transform="translate(234.9 121.5) scale(0.49)"/><use href="#pine" transform="translate(238.3 119.3) scale(0.51)"/><use href="#pine" transform="translate(242.0 124.3) scale(0.30)"/><use href="#pine" transform="translate(247.0 110.1) scale(0.68)"/><use href="#pine" transform="translate(251.7 116.4) scale(0.41)"/><use href="#pine" transform="translate(254.1 108.0) scale(0.65)"/><use href="#pine" transform="translate(258.3 112.5) scale(0.44)"/><use href="#pine" transform="translate(264.2 116.3) scale(0.23)"/><use href="#pine" transform="translate(267.2 108.3) scale(0.44)"/><use href="#pine" transform="translate(272.6 109.9) scale(0.31)"/><use href="#pine" transform="translate(274.6 106.3) scale(0.40)"/><use href="#pine" transform="translate(276.9 108.0) scale(0.31)"/><use href="#pine" transform="translate(281.6 111.3) scale(0.14)"/><use href="#pine" transform="translate(284.0 103.4) scale(0.36)"/><use href="#pine" transform="translate(360.0 73.2) scale(1.25)"/><use href="#pine" transform="translate(362.8 102.8) scale(0.27)"/><use href="#pine" transform="translate(365.1 71.8) scale(1.25)"/><use href="#pine" transform="translate(368.6 70.7) scale(1.25)"/><use href="#pine" transform="translate(374.0 88.0) scale(0.65)"/><use href="#pine" transform="translate(377.3 77.4) scale(0.96)"/><use href="#pine" transform="translate(383.2 92.7) scale(0.41)"/><use href="#pine" transform="translate(386.4 84.4) scale(0.65)"/><use href="#pine" transform="translate(389.8 85.0) scale(0.60)"/><use href="#pine" transform="translate(393.9 66.5) scale(1.16)"/><use href="#pine" transform="translate(398.3 68.4) scale(1.06)"/><use href="#pine" transform="translate(401.0 60.4) scale(1.30)"/></g>
+  <path fill="#1c1a39" d="M0 125L140 121L248 147L276 145L317 133L333 122L353 119L383 101L400 95V152H0Z"/>
+  <g fill="#1c1a39"><use href="#pine" transform="translate(130.0 127.7) scale(0.17)"/><use href="#pine" transform="translate(133.2 111.4) scale(0.71)"/><use href="#pine" transform="translate(135.8 113.1) scale(0.67)"/><use href="#pine" transform="translate(139.6 116.0) scale(0.60)"/><use href="#pine" transform="translate(142.4 112.2) scale(0.73)"/><use href="#pine" transform="translate(144.7 114.9) scale(0.66)"/><use href="#pine" transform="translate(148.9 128.1) scale(0.26)"/><use href="#pine" transform="translate(152.4 131.1) scale(0.18)"/><use href="#pine" transform="translate(155.7 131.8) scale(0.17)"/><use href="#pine" transform="translate(158.0 129.6) scale(0.25)"/><use href="#pine" transform="translate(162.8 134.0) scale(0.14)"/><use href="#pine" transform="translate(165.5 128.1) scale(0.34)"/><use href="#pine" transform="translate(170.5 125.0) scale(0.47)"/><use href="#pine" transform="translate(174.6 129.4) scale(0.35)"/><use href="#pine" transform="translate(178.8 136.6) scale(0.13)"/><use href="#pine" transform="translate(182.8 125.1) scale(0.53)"/><use href="#pine" transform="translate(186.0 132.9) scale(0.29)"/><use href="#pine" transform="translate(188.6 120.3) scale(0.71)"/><use href="#pine" transform="translate(192.3 137.9) scale(0.16)"/><use href="#pine" transform="translate(195.5 131.9) scale(0.37)"/><use href="#pine" transform="translate(201.3 127.9) scale(0.53)"/><use href="#pine" transform="translate(205.5 134.5) scale(0.34)"/><use href="#pine" transform="translate(209.7 133.0) scale(0.41)"/><use href="#pine" transform="translate(214.6 124.3) scale(0.72)"/><use href="#pine" transform="translate(217.2 129.1) scale(0.57)"/><use href="#pine" transform="translate(223.2 126.2) scale(0.70)"/><use href="#pine" transform="translate(227.9 137.0) scale(0.38)"/><use href="#pine" transform="translate(231.9 135.0) scale(0.46)"/><use href="#pine" transform="translate(235.0 145.1) scale(0.15)"/><use href="#pine" transform="translate(238.7 134.9) scale(0.50)"/><use href="#pine" transform="translate(243.1 143.0) scale(0.26)"/><use href="#pine" transform="translate(245.5 134.5) scale(0.55)"/><use href="#pine" transform="translate(247.9 129.4) scale(0.72)"/><use href="#pine" transform="translate(253.6 133.7) scale(0.61)"/><use href="#pine" transform="translate(258.6 148.2) scale(0.17)"/><use href="#pine" transform="translate(262.0 141.3) scale(0.41)"/><use href="#pine" transform="translate(265.5 140.2) scale(0.47)"/><use href="#pine" transform="translate(295.0 142.4) scale(0.15)"/><use href="#pine" transform="translate(299.6 131.3) scale(0.45)"/><use href="#pine" transform="translate(305.4 124.2) scale(0.61)"/><use href="#pine" transform="translate(311.0 132.5) scale(0.28)"/><use href="#pine" transform="translate(313.6 120.8) scale(0.63)"/><use href="#pine" transform="translate(317.6 120.4) scale(0.59)"/><use href="#pine" transform="translate(320.4 129.5) scale(0.27)"/><use href="#pine" transform="translate(325.1 121.6) scale(0.47)"/><use href="#pine" transform="translate(330.6 121.8) scale(0.40)"/><use href="#pine" transform="translate(334.8 118.1) scale(0.47)"/><use href="#pine" transform="translate(339.9 112.4) scale(0.60)"/><use href="#pine" transform="translate(341.9 113.0) scale(0.55)"/><use href="#pine" transform="translate(346.2 122.4) scale(0.20)"/><use href="#pine" transform="translate(351.3 123.0) scale(0.12)"/><use href="#pine" transform="translate(355.4 112.8) scale(0.40)"/><use href="#pine" transform="translate(357.8 113.8) scale(0.34)"/><use href="#pine" transform="translate(361.6 113.3) scale(0.31)"/><use href="#pine" transform="translate(367.6 109.5) scale(0.37)"/><use href="#pine" transform="translate(366.0 77.1) scale(1.58)"/><use href="#pine" transform="translate(370.6 86.7) scale(1.18)"/><use href="#pine" transform="translate(375.8 63.2) scale(1.83)"/><use href="#pine" transform="translate(381.0 73.8) scale(1.39)"/><use href="#pine" transform="translate(383.1 57.3) scale(1.88)"/><use href="#pine" transform="translate(388.5 58.9) scale(1.72)"/><use href="#pine" transform="translate(391.9 52.6) scale(1.86)"/><use href="#pine" transform="translate(394.8 63.8) scale(1.44)"/><use href="#pine" transform="translate(400.2 78.2) scale(0.87)"/><use href="#pine" transform="translate(405.7 63.5) scale(1.23)"/></g>
+  <path fill="url(#shade)" d="M0 0H400V152H0Z"/>
+</svg>
+
+        <div><h2 id="status"></h2><p id="detail"></p></div>
+      </section>
+      <section class="panel difficulty">
+        <h3><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#levels"/></svg> AI difficulty</h3>
+        <div class="choices" id="difficulty" aria-label="AI difficulty" role="group">
+          <button data-level="0">Easy</button><button data-level="1">Medium</button><button data-level="2">Hard</button>
+        </div>
+      </section>
+      <section class="panel log">
+        <div class="log-title"><h3><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#history"/></svg> Move history</h3>
+          <button id="copyMoves" class="icon-btn" title="Copy game notation" aria-label="Copy game notation"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#copy"/></svg></button>
+        </div>
+        <div class="moves" id="moves"></div>
+        <div class="timeline">
+          <button aria-label="Start position" title="Start position" id="goFirst"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#first"/></svg></button>
+          <button aria-label="Previous move" title="Previous move" id="goPrev"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#prev"/></svg></button>
+          <button aria-label="Next move" title="Next move" id="goNext"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#next"/></svg></button>
+          <button aria-label="Latest position" title="Latest position" id="goLast"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#last"/></svg></button>
+        </div>
+      </section>
+      <div class="tools panel">
+        <button id="takeback"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#undo"/></svg> Undo</button>
+        <button id="suggest"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#hint"/></svg> Hint</button>
+        <button id="rotate"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#flip"/></svg> Flip</button>
+      </div>
+    </aside>
+  </main>
+  <dialog id="setup" aria-labelledby="setupTitle">
+    <form id="newForm">
+      <div class="dialog-title"><h2 id="setupTitle">New game</h2><button type="button" class="icon-btn dismiss" aria-label="Close"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#close"/></svg></button></div>
+      <label>Game mode<select id="mode"><option value="ai">Play against Nova</option><option value="local">Two players on this device</option><option value="watch">Computer vs. computer</option></select></label>
+      <label id="sideRow">Play as<select id="side"><option value="1">White</option><option value="-1">Black</option><option value="0">Random</option></select></label>
+      <label id="levelRow">AI difficulty<select id="level"><option value="0">Easy</option><option value="1">Medium</option><option value="2">Hard</option></select></label>
+      <label id="paceRow">Autoplay speed<select id="pace"><option value="1600">Slow</option><option value="850">Normal</option><option value="300">Fast</option><option value="50">Fastest</option></select></label>
+      <p id="resetWarn">Starting a new game will replace this game.</p>
+      <button type="submit" class="primary">Start game</button>
+    </form>
+  </dialog>
+  <dialog id="prefs" aria-labelledby="prefsTitle">
+    <div class="dialog-title"><h2 id="prefsTitle">Settings</h2><button class="icon-btn dismiss" aria-label="Close"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#close"/></svg></button></div>
+    <label>Board theme<select id="theme"><option value="violet">Twilight</option><option value="green">Sage</option><option value="blue">Ocean</option><option value="tan">Walnut</option></select></label>
+    <label>Show legal moves<input id="legal" type="checkbox"></label>
+    <label>Board coordinates<input id="coords" type="checkbox"></label>
+    <label>Sound effects<input id="effects" type="checkbox"></label>
+    <button class="primary dismiss">Done</button>
+  </dialog>
+  <dialog id="promotion" aria-labelledby="promotionTitle">
+    <div class="dialog-title"><h2 id="promotionTitle">Promote pawn</h2><button class="icon-btn dismiss" aria-label="Cancel"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#close"/></svg></button></div>
+    <div id="promoteChoices"></div>
+  </dialog>
+  <div id="toast" role="status" hidden></div>
+  <script>// A self-contained rules engine. The search worker gets its own copy, with no DOM state.
+function createChess() {
+  const PAWN = 1, KNIGHT = 2, BISHOP = 3, ROOK = 4, QUEEN = 5, KING = 6;
+  const value = [0, 100, 320, 335, 500, 925, 0];
+  const straight = [-16, 16, -1, 1], diagonal = [-17, -15, 15, 17];
+  const rays = straight.concat(diagonal), jumps = [-33,-31,-18,-14,14,18,31,33];
+  const letters = ' PNBRQK', initial = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+  // In the 0x88 layout, a8 = 0, a7 = 16 and a1 = 112. Bitmask 0x88 tests board edges.
+  const squares = Array.from({length:64}, (_, i) => (i>>3)*16 + i%8);
+  const name = i => 'abcdefgh'[i%8] + (8-(i>>4));
+  const index = s => (8-Number(s[1]))*16 + 'abcdefgh'.indexOf(s[0]);
+  const color = side => side === 1 ? 'White' : 'Black';
+  const uci = m => name(m.from)+name(m.to)+(m.promote ? letters[m.promote].toLowerCase() : '');
+  const rights = {0:8, 4:12, 7:4, 112:2, 116:3, 119:1};
+  function position(fen=initial) {
+    const [rows, turn, castle, ep, half] = fen.split(' ');
+    const b = new Int8Array(128);
+    let i = 0;
+    for (const c of rows) {
+      if (c === '/') i += 8;
+      else if (+c) i += +c;
+      else b[i++] = letters.indexOf(c.toUpperCase())*(c===c.toUpperCase()?1:-1);
+    }
+    return {b, side:turn==='w'?1:-1, castle:[...'KQkq'].reduce((v,c,j)=>castle.includes(c)?v|(1<<j):v,0),
+      ep:ep==='-'?-1:index(ep), half:+half||0, wk:b.indexOf(KING), bk:b.indexOf(-KING)};
+  }
+  const king = p => p.side===1?p.wk:p.bk;
+  function attacked(b, target, by) {
+    const src = target+by*16;
+    if (b[src-1]===by || b[src+1]===by) return true;
+    for (const d of jumps) if (b[target+d]===by*KNIGHT) return true;
+    for (let i=0; i<8; i++) {
+      const d=rays[i];
+      let j=target+d;
+      if (b[j]===by*KING) return true;
+      while (!(j&0x88) && !b[j]) j+=d;
+      if (b[j]===by*QUEEN || b[j]===by*(i<4?ROOK:BISHOP)) return true;
+    }
+    return false;
+  }
+  const check = p => attacked(p.b,king(p),-p.side);
+
+  function play(p,m) {
+    const {from,to,promote}=m, {side}=p, b=p.b.slice(), piece=b[from];
+    b[from]=0;
+    if (m.ep) b[to+side*16]=0;
+    if (m.castle) {
+      const rook=from+(to>from?3:-4);
+      b[(from+to)/2]=b[rook];
+      b[rook]=0;
+    }
+    b[to]=promote?side*promote:piece;
+    return {b, side:-side, castle:p.castle & ~(rights[from]|rights[to]),
+      ep:Math.abs(piece)===PAWN && Math.abs(from-to)===32 ? (from+to)/2 : -1,
+      half:m.capture||Math.abs(piece)===PAWN?0:p.half+1,
+      wk:piece===KING?to:p.wk, bk:piece===-KING?to:p.bk};
+  }
+
+  function moves(p, tactical=false) {
+    const {b,side}=p, result=[];
+    // Temporarily move only the affected pieces to catch pins and en passant discoveries.
+    function add(from,to,ep=false,castle=false) {
+      const piece=b[from], victim=b[to];
+      if (tactical && !victim && !ep && !(piece===side*PAWN && (to<8||to>=112))) return;
+      b[from]=0;
+      b[to]=piece;
+      if (ep) b[to+side*16]=0;
+      const safe=!attacked(b,piece===side*KING?to:king(p),-side);
+      b[from]=piece;
+      b[to]=victim;
+      if (ep) b[to+side*16]=-side;
+      if (!safe) return;
+      const capture=ep?PAWN:Math.abs(victim);
+      if (piece===side*PAWN && (to<8||to>=112)) {
+        for (const promote of [QUEEN,ROOK,BISHOP,KNIGHT]) result.push({from,to,capture,promote});
+      } else result.push({from,to,capture,ep,castle});
+    }
+    for (const from of squares) {
+      const type=b[from]*side;
+      if (type<=0) continue;
+      if (type===PAWN) {
+        const next=from-16*side;
+        if (!b[next]) {
+          add(from,next);
+          if (!tactical && (from>>4)===(side===1?6:1) && !b[next-side*16]) add(from,next-side*16);
+        }
+        for (const to of [next-1,next+1]) {
+          if (to&0x88) continue;
+          if (b[to]*side<0) add(from,to);
+          else if (to===p.ep && b[to+16*side]===-side) add(from,to,true);
+        }
+        continue;
+      }
+      const directions=type===KNIGHT?jumps:type===BISHOP?diagonal:type===ROOK?straight:rays;
+      for (const d of directions) {
+        for (let to=from+d; !(to&0x88) && b[to]*side<=0; to+=d) {
+          add(from,to);
+          if (b[to] || type===KING || type===KNIGHT) break;
+        }
+      }
+      if (type!==KING || tactical || !p.castle || from!==(side===1?116:4) || check(p)) continue;
+      for (const d of [1,-1]) {
+        const rook=from+(d>0?3:-4);
+        if (!(p.castle & rights[rook]) || b[rook]!==side*ROOK || b[from+d] || b[from+2*d]) continue;
+        if (d<0 && b[from-3]) continue;
+        if (!attacked(b,from+d,-side)) add(from,from+2*d,false,true);
+      }
+    }
+    return result;
+  }
+
+  function key(p) {
+    const ep=p.ep!==-1 && moves(p,true).some(m=>m.ep)?p.ep:-1;
+    return String.fromCharCode(...p.b,p.side,p.castle,ep);
+  }
+  function insufficient(p) {
+    let minors=0, knights=0, bishops=0;
+    for (const i of squares) {
+      const type=Math.abs(p.b[i]);
+      if (!type || type===KING) continue;
+      if (type===KNIGHT) knights++;
+      else if (type===BISHOP) bishops|=1<<((i+(i>>4))&1);
+      else return false;
+      minors++;
+    }
+    return minors<=1 || (!knights && bishops!==3);
+  }
+  function outcome(p,history=[],legal=moves(p)) {
+    if (!legal.length) return check(p)?{winner:-p.side,reason:'Checkmate'}:{winner:0,reason:'Stalemate'};
+    if (insufficient(p)) return {winner:0,reason:'Insufficient material'};
+    if (p.half>=100) return {winner:0,reason:'Fifty-move rule'};
+    const id=key(p);
+    if (history.filter(k=>k===id).length>=3) return {winner:0,reason:'Threefold repetition'};
+    return null;
+  }
+  function notation(p,m,next,legal=moves(p)) {
+    const type=Math.abs(p.b[m.from]), src=name(m.from);
+    let text='';
+    if (m.castle) text=m.to>m.from?'O-O':'O-O-O';
+    else {
+      if (type!==PAWN) {
+        text=letters[type];
+        const same=legal.filter(t=>t.to===m.to && t.from!==m.from && p.b[t.from]===p.b[m.from]);
+        if (same.length) {
+          if (!same.some(t=>t.from%8===m.from%8)) text+=src[0];
+          else if (!same.some(t=>(t.from>>4)===(m.from>>4))) text+=src[1];
+          else text+=src;
+        }
+      } else if (m.capture) text=src[0];
+      text+=(m.capture?'x':'')+name(m.to)+(m.promote?'='+letters[m.promote]:'');
+    }
+    return text+(check(next)?(moves(next).length?'+':'#'):'');
+  }
+
+  function evaluate(p) {
+    let score=0, force=0, pairW=0, pairB=0;
+    const white=new Int8Array(10), black=new Int8Array(10);
+    const center=(x,y)=>7-Math.abs(x-3.5)-Math.abs(y-3.5);
+    for (const i of squares) {
+      const piece=p.b[i];
+      if (!piece) continue;
+      const s=Math.sign(piece), t=Math.abs(piece), x=i%8, y=i>>4;
+      const advance=s===1?6-y:y-1, c=center(x,y);
+      let bonus=0;
+      switch (t) {
+        case PAWN:
+          (s===1?white:black)[x+1]++;
+          bonus=advance*advance*3 + (x===3||x===4?advance*7:0) + c*3;
+          break;
+        case KNIGHT: bonus=10*c-34-(advance<0?10:0); break;
+        case BISHOP:
+          if (s>0) pairW++; else pairB++;
+          bonus=5*c-(advance<0?14:0);
+          break;
+        case ROOK: bonus=advance===5?23:c*2; break;
+        case QUEEN: bonus=c*2; break;
+      }
+      if (t!==PAWN) force+=value[t];
+      score+=s*(value[t]+bonus);
+    }
+    for (let x=1;x<=8;x++) {
+      for (const pawns of [white,black]) {
+        if (!pawns[x]) continue;
+        const penalty=(pawns[x]-1)*15+(!pawns[x-1]&&!pawns[x+1]?12:0);
+        score+=pawns===white?-penalty:penalty;
+      }
+    }
+    function safety(i,s) {
+      const x=i%8, y=i>>4;
+      if (force<2400) return center(x,y)*10;
+      let bonus=(y===(s===1?7:0)?0:-32)+(x===6||x===2?32:0);
+      for (let d=-1; d<=1; d++) if (p.b[i-16*s+d]===s) bonus+=9;
+      return bonus;
+    }
+    score+=safety(p.wk,1)-safety(p.bk,-1)+(pairW>=2?26:0)-(pairB>=2?26:0);
+    return p.side*score;
+  }
+
+  // Iterative deepening always returns the last fully searched root iteration.
+  // Search noisy positions beyond the horizon to account for recaptures and checks.
+  function search(root,level=1,history=[key(root)],budget=[100,550,1600][level]) {
+    const mate=30000, stop=Symbol(), deadline=performance.now()+budget;
+    const maxDepth=[1,3,6][level], extra=[0,3,5][level];
+    const path=new Map(), preferred=new Map();
+    for (const id of history) path.set(id,(path.get(id)||0)+1);
+    const legal=moves(root);
+    if (outcome(root,history,legal)) return null;
+    let nodes=0, best=legal[0], depth=0, score=-Infinity;
+    function order(p,list,first) {
+      for (const m of list) {
+        m.priority=10*value[m.capture]+value[m.promote||0]-(m.capture?value[Math.abs(p.b[m.from])]:0);
+        if (first && m.from===first.from && m.to===first.to && m.promote===first.promote) m.priority+=20000;
+      }
+      return list.sort((a,b)=>b.priority-a.priority);
+    }
+    function negamax(p,left,alpha,beta,ply) {
+      if ((++nodes&127)===0 && performance.now()>=deadline) throw stop;
+      const id=key(p), visits=path.get(id)||0;
+      const danger=check(p), list=moves(p);
+      if (!list.length) return danger?-mate+ply:0;
+      if (visits>=2 || p.half>=100 || insufficient(p)) return 0;
+      let candidates=list, high=-Infinity;
+      if (left<=0) {
+        const stand=evaluate(p);
+        if (left<=-extra) return stand;
+        if (!danger) {
+          if (stand>=beta) return stand;
+          high=stand;
+          alpha=Math.max(alpha,stand);
+          candidates=list.filter(m=>m.capture||m.promote);
+        }
+      }
+      path.set(id,visits+1);
+      let choice;
+      for (const m of order(p,candidates,preferred.get(id))) {
+        const result=-negamax(play(p,m),left-1,-beta,-alpha,ply+1);
+        if (result>high) { high=result; choice=m; }
+        alpha=Math.max(alpha,result);
+        if (alpha>=beta) break;
+      }
+      if (visits) path.set(id,visits); else path.delete(id);
+      if (left>0 && choice) preferred.set(id,choice);
+      return high;
+    }
+    for (let d=1;d<=maxDepth;d++) {
+      try {
+        let high=-Infinity, choice;
+        for (const m of order(root,legal,depth?best:null)) {
+          let result=-negamax(play(root,m),d-1,-Infinity,-high,1);
+          if (level===0 && Math.abs(result)<mate-100) result+=Math.random()*65;
+          if (result>high) { high=result; choice=m; }
+        }
+        best=choice; score=high; depth=d;
+        if (score>=mate-100 || performance.now()>=deadline) break;
+      } catch (err) {
+        if (err!==stop) throw err;
+        break;
+      }
+    }
+    return {move:best,depth,score,nodes};
+  }
+  return {position, moves, play, key, check, king, outcome, notation, search, evaluate,
+    name, index, color, uci, squares, value};
+}
+if (typeof module!=='undefined') module.exports=createChess;
+</script>
+  <script>'use strict';
+const chess=createChess(), $=id=>document.getElementById(id);
+const icon=id=>'<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#'+id+'"/></svg>';
+const names=['','pawn','knight','bishop','rook','queen','king'];
+function piece(code,cls='man') {
+  return '<svg aria-hidden="true" class="'+cls+(code<0?' black':'')+'" viewBox="0 0 64 64"><use href="#piece'+Math.abs(code)+'"/></svg>';
+}
+const prefs={theme:'violet',legal:true,coords:true,effects:true};
+try { Object.assign(prefs,JSON.parse(localStorage.getItem('gambit-prefs'))); } catch {}
+let mode='ai', human=1, level=1, pace=850, flipped=false, paused=false;
+let historyList, cursor, selected, hint, dragging, thinking, timerStart, sound, toastTimer;
+const latest=()=>historyList.length-1;
+const current=()=>historyList[cursor];
+const robot=s=>mode==='watch'||(mode==='ai'&&human!==s);
+const live=()=>cursor===latest() && !current().result && !paused;
+const interactive=()=>live() && !robot(current().p.side);
+const sideName=s=>mode==='local'?chess.color(s):mode==='watch'?(s===1?'Nova':'Orion'):robot(s)?'Nova':'You';
+function announce(message) {
+  clearTimeout(toastTimer);
+  $('toast').textContent=message;
+  $('toast').hidden=false;
+  toastTimer=setTimeout(()=>$('toast').hidden=true,2200);
+}
+function updatePrefs() {
+  document.body.dataset.theme=prefs.theme;
+  $('theme').value=prefs.theme;
+  for (const id of ['legal','coords','effects']) $(id).checked=prefs[id];
+  $('audio').innerHTML=icon(prefs.effects?'sound':'muted');
+  $('audio').title=prefs.effects?'Mute sound':'Enable sound';
+  $('audio').setAttribute('aria-label',$('audio').title);
+  try {localStorage.setItem('gambit-prefs',JSON.stringify(prefs));} catch {}
+}
+document.addEventListener('pointerdown',()=>{
+  if (prefs.effects && window.AudioContext) {
+    sound??=new AudioContext();
+    if (sound.state==='suspended') sound.resume();
+  }
+});
+function tick(capture) {
+  if (!prefs.effects||!sound) return;
+  const osc=sound.createOscillator(), gain=sound.createGain(), now=sound.currentTime;
+  osc.type='triangle';
+  osc.frequency.setValueAtTime(capture?410:640,now);
+  osc.frequency.exponentialRampToValueAtTime(115,now+.065);
+  gain.gain.setValueAtTime(.13,now);
+  gain.gain.exponentialRampToValueAtTime(.0001,now+.1);
+  osc.connect(gain).connect(sound.destination);
+  osc.start(now); osc.stop(now+.1);
+}
+function newGame() {
+  const p=chess.position();
+  historyList=[{p,id:chess.key(p),legal:chess.moves(p),times:[0,0]}];
+  cursor=0; flipped=mode==='ai'&&human<0;
+  paused=false;
+  timerStart=0;
+  $('toast').hidden=true;
+  refresh();
+}
+
+function elapsed(){
+  const times=current().times.slice();
+  if (timerStart) times[current().p.side===1?0:1]+=performance.now()-timerStart;
+  return times;
+}
+function clocks(){
+  const times=elapsed();
+  for (const [i,ms] of times.entries()) {
+    const seconds=Math.floor(ms/1000);
+    $('time'+i).textContent=String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');
+  }
+}
+function player(side){
+  const ai=robot(side), color=chess.color(side), active=live()&&side===current().p.side;
+  const taken=[], balance=[0,0];
+  for(let i=1;i<=cursor;i++){
+    const {m,p}=historyList[i], who=p.side<0?0:1;
+    if (m.capture && p.side===-side) taken.push(m.capture);
+    const points=[0,1,3,3,5,9];
+    balance[who]+=points[m.capture]+(m.promote?points[m.promote]-1:0);
+  }
+  const diff=(balance[0]-balance[1])*side;
+  return '<div class="identity"><div class="avatar '+(ai?'ai':'')+'">'+icon(ai?'bot':'person')+'</div>'+
+    '<div><div class="who">'+sideName(side)+(ai?'<span class="badge">AI</span>':'')+'</div>'+
+    '<div class="sub"><span class="dot '+color.toLowerCase()+'"></span>'+color+
+    '<div class="captures">'+taken.sort().map(n=>piece(n,'mini')).join('')+(diff>0?'<span>+'+diff+'</span>':'')+'</div></div></div></div>'+
+    '<div title="Elapsed time" class="clock '+(active?'active':'')+'">'+icon('clock')+'<span id="time'+(side===1?0:1)+'"></span></div>';
+}
+
+const tiles=chess.squares.map((_,i)=>{
+  const el=document.createElement('button');
+  el.className='square'; el.tabIndex=i===52?0:-1;
+  $('board').append(el);
+  return el;
+});
+function board(){
+  const {p,m,legal}=current(), danger=chess.check(p)?chess.king(p):-1;
+  const focused=tiles.findIndex(el=>el.tabIndex===0);
+  tiles.forEach((el,i)=>{
+    const sq=chess.squares[flipped?63-i:i], code=p.b[sq], label=chess.name(sq);
+    const target=legal.find(t=>t.from===selected&&t.to===sq);
+    el.dataset.sq=sq;
+    el.className=['square',(i+(i>>3))%2?'dark':'',sq===selected?'selected':'',
+      interactive()&&p.side*code>0?'own':'',danger===sq?'checked':'',
+      m&&(sq===m.from||sq===m.to)?'recent':'',hint&&(sq===hint.from||sq===hint.to)?'suggested':'',
+      target?'target':'',target?.capture?'capture':'',prefs.legal?'show':''].join(' ');
+    el.setAttribute('aria-label',label+(code?', '+chess.color(Math.sign(code))+' '+names[Math.abs(code)]:', empty')+(target?', legal move':''));
+    el.setAttribute('aria-pressed',sq===selected);
+    let markup=code?piece(code):'';
+    if (prefs.coords && i%8===0) markup+='<span class="coord rank">'+label[1]+'</span>';
+    if (prefs.coords && i>=56) markup+='<span class="coord file">'+label[0]+'</span>';
+    if(el.markup!==markup){el.innerHTML=markup;el.markup=markup;}
+    el.tabIndex=i===focused?0:-1;
+  });
+}
+function renderStatus(){
+  const {p,result}=current(), turn=chess.color(p.side), danger=chess.check(p);
+  let title, detail;
+  if (cursor!==latest()) {
+    title='Reviewing'; detail=cursor?'Move '+Math.ceil(cursor/2)+' of '+Math.ceil(latest()/2):'Starting position';
+  } else if (result){
+    title=result.winner?chess.color(result.winner)+' wins':'Draw';
+    detail=result.reason;
+  } else if (paused){
+    title='Paused'; detail=turn+' to move';
+  } else if (hint){
+    title='Try '+chess.name(hint.to);detail='Move '+chess.name(hint.from)+' to '+chess.name(hint.to);
+  } else if (thinking?.type==='hint') {
+    title='Finding a hint…'; detail=turn+' to move';
+  } else {
+    title=robot(p.side)?'Thinking…':mode==='ai'?'Your turn':turn+' to move';
+    detail=danger?turn+' is in check':mode==='ai'?(robot(p.side)?'Nova to move':'Playing as '+chess.color(human)):'Move '+(Math.floor(cursor/2)+1);
+  }
+  $('status').textContent=title;
+  $('detail').textContent=detail;
+}
+function logMoves(){
+  const log=$('moves');
+  if (!latest()) {
+    log.innerHTML='<div class="empty"><svg viewBox="0 0 86 68" aria-hidden="true"><use href="#piece1" transform="translate(36 16) scale(.8)"/><use href="#piece2" transform="translate(-3 0) scale(1.1)"/></svg><strong>No moves yet</strong><span>Make a move to begin</span></div>';
+  } else {
+    let html='';
+    for(let i=1;i<=latest();i+=2){
+      html+='<div class="row"><span>'+((i+1)/2)+'.</span>';
+      for(let j=i;j<=Math.min(i+1,latest());j++) {
+        html+='<button data-ply="'+j+'" aria-current="'+(j===cursor)+'">'+historyList[j].note+'</button>';
+      }
+      html+='</div>';
+    }
+    log.innerHTML=html;
+    const target=log.querySelector('[aria-current=true]');
+    if (target) log.scrollTop=target.parentElement.offsetTop-log.firstElementChild.offsetTop-log.clientHeight/2+20;
+  }
+  $('copyMoves').disabled=!latest();
+  $('goFirst').disabled=$('goPrev').disabled=cursor===0;
+  $('goLast').disabled=$('goNext').disabled=cursor===latest();
+}
+function render(){
+  $('above').innerHTML=player(flipped?1:-1);
+  $('below').innerHTML=player(flipped?-1:1);
+  clocks();board();renderStatus();logMoves();
+  document.querySelector('.difficulty').hidden=mode==='local';
+  for(const el of $('difficulty').children) el.setAttribute('aria-pressed',Number(el.dataset.level)===level);
+  $('takeback').disabled=cursor!==latest()||undoIndex()<0;
+  $('suggest').innerHTML=mode==='watch'?(paused?icon('play')+'Play':icon('pause')+'Pause'):icon('hint')+'Hint';
+  $('suggest').disabled=mode==='watch'?cursor!==latest()||!!current().result:!interactive()||!!thinking;
+}
+
+// Creating a worker from the rules function keeps the downloaded HTML usable offline.
+const workerSource=createChess.toString()+'; const engine=createChess(); onmessage=e=>postMessage(engine.search(...e.data));';
+function cancel(){
+  if (!thinking) return;
+  thinking.worker?.terminate();clearTimeout(thinking.timeout);
+  thinking=null;
+}
+// Vary sound opening choices. After leaving a known line, every reply is searched.
+const openings=[
+  'e2e4 e7e5 g1f3 b8c6 f1b5 a7a6',
+  'e2e4 e7e5 g1f3 b8c6 f1c4 f8c5',
+  'e2e4 c7c5 g1f3 d7d6 d2d4 c5d4',
+  'e2e4 e7e6 d2d4 d7d5',
+  'd2d4 d7d5 c2c4 e7e6',
+  'd2d4 g8f6 c2c4 g7g6',
+  'c2c4 e7e5 b1c3 g8f6',
+  'g1f3 d7d5 d2d4 g8f6'
+].map(line=>line.split(' '));
+function openingMove() {
+  if (cursor>=6) return;
+  const played=historyList.slice(1).map(e=>chess.uci(e.m));
+  const lines=openings.filter(line=>cursor<line.length&&played.every((m,i)=>line[i]===m));
+  if (!lines.length) return;
+  const move=lines[Math.floor(Math.random()*lines.length)][cursor];
+  return current().legal.find(m=>chess.uci(m)===move);
+}
+function compute(type) {
+  cancel();
+  const job=thinking={type}, isHint=type==='hint', started=performance.now();
+  const params=[current().p,isHint?2:level,historyList.map(v=>v.id),isHint?900:undefined];
+  function finish(result){
+    if (thinking!==job) return;
+    job.worker?.terminate();
+    const delay=isHint?0:mode==='watch'?pace:550;
+    job.timeout=setTimeout(()=>{
+      if (thinking!==job) return;
+      thinking=null;
+      const m=current().legal.find(t=>chess.uci(t)===chess.uci(result.move));
+      if (isHint) {hint=m; render();}
+      else makeMove(m);
+    },Math.max(0,delay-(performance.now()-started)));
+  }
+  function fallback(){
+    job.worker?.terminate();
+    if (thinking===job) job.timeout=setTimeout(()=>finish(chess.search(...params.slice(0,3),250)),10);
+  }
+  const book=!isHint && level>0 && openingMove();
+  if (book) {finish({move:book});return;}
+  try {
+    const url=URL.createObjectURL(new Blob([workerSource],{type:'text/javascript'}));
+    try {job.worker=new Worker(url);} finally {URL.revokeObjectURL(url);}
+    job.worker.onmessage=e=>finish(e.data);
+    job.worker.onerror=e=>{e.preventDefault();fallback();};
+    job.worker.postMessage(params);
+  } catch {fallback();}
+  $('suggest').disabled=mode!=='watch';
+  renderStatus();
+}
+function refresh(){
+  cancel();endDrag();selected=null;hint=null;
+  if (live() && (cursor || robot(current().p.side))) timerStart=performance.now();
+  else timerStart=0;
+  render();
+  if(live()&&robot(current().p.side)) compute('play');
+}
+function makeMove(m){
+  if(!live()||!m) return;
+  const {p,legal}=current(), next=chess.play(p,m);
+  const entry={p:next,id:chess.key(next),times:elapsed(),legal:chess.moves(next),m,note:chess.notation(p,m,next,legal)};
+  historyList.push(entry);cursor++;
+  entry.result=chess.outcome(next,historyList.map(v=>v.id),entry.legal);
+  tick(m.capture);
+  refresh();
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const dest=tiles.find(el=>+el.dataset.sq===m.to).querySelector('.man');
+    const step=$('board').clientWidth/8*(flipped?-1:1);
+    const dx=(m.from%8-m.to%8)*step, dy=((m.from>>4)-(m.to>>4))*step;
+    dest.animate([{transform:'translate('+dx+'px,'+dy+'px)'},{transform:'none'}],{duration:155,easing:'ease-out'});
+  }
+}
+function navigate(index){
+  if(index===cursor||index<0||index>latest()) return;
+  if(timerStart) current().times=elapsed();
+  cursor=index;refresh();
+}
+function undoIndex(){
+  let i=latest()-1;
+  if(mode==='ai'&&i>=0&&robot(historyList[i].p.side)) i--;
+  return i;
+}
+$('takeback').onclick=()=>{
+  const i=undoIndex();
+  if(i<0) return;
+  historyList.length=i+1;cursor=i;
+  if(mode==='watch') paused=true;
+  refresh();
+};
+$('suggest').onclick=()=>{
+  if(mode==='watch'){
+    if(timerStart) current().times=elapsed();
+    paused=!paused;refresh();
+  } else if(interactive()){
+    selected=null;hint=null;board();compute('hint');
+  }
+};
+$('rotate').onclick=()=>{flipped=!flipped;endDrag();render();};
+$('moves').onclick=e=>{if(e.target.dataset.ply)navigate(+e.target.dataset.ply);};
+$('goFirst').onclick=()=>navigate(0);
+$('goLast').onclick=()=>navigate(latest());
+$('goPrev').onclick=()=>navigate(cursor-1);
+$('goNext').onclick=()=>navigate(cursor+1);
+
+function activate(sq){
+  if(!interactive()) return;
+  const options=current().legal.filter(m=>m.from===selected&&m.to===sq);
+  if(options.length>1){
+    $('promoteChoices').replaceChildren(...options.map(m=>{
+      const el=document.createElement('button');
+      el.innerHTML=piece(m.promote*current().p.side);
+      el.setAttribute('aria-label',names[m.promote]);
+      el.onclick=()=>{$('promotion').close();makeMove(m);};
+      return el;
+    }));
+    $('promotion').showModal();
+  } else if(options.length) makeMove(options[0]);
+  else {
+    selected=selected!==sq && current().p.b[sq]*current().p.side>0?sq:null;
+    board();
+  }
+}
+function focusTile(el){
+  tiles.forEach(t=>t.tabIndex=t===el?0:-1);
+  el.focus({preventScroll:true});
+}
+$('board').onkeydown=e=>{
+  const step={ArrowRight:1,ArrowLeft:-1,ArrowUp:-8,ArrowDown:8}[e.key];
+  if(step){
+    e.preventDefault();
+    const i=tiles.indexOf(e.target)+step;
+    if(tiles[i]) focusTile(tiles[i]);
+  }
+  if(e.key==='Escape'){selected=hint=null;board();renderStatus();}
+};
+$('board').onclick=e=>{
+  const tile=e.target.closest('.square');
+  if(tile && e.detail===0) activate(+tile.dataset.sq);
+};
+function endDrag(){
+  if(!dragging)return;
+  dragging.ghost?.remove();
+  dragging.el.querySelector('.man')?.style.removeProperty('opacity');
+  dragging.over?.classList.remove('over');
+  dragging=null;
+}
+$('board').onpointerdown=e=>{
+  if(e.button!==0 || !e.isPrimary) return;
+  const el=e.target.closest('.square');
+  if(!el)return;
+  focusTile(el);
+  if(cursor!==latest()){announce('Use the last arrow to return to the live board.');return;}
+  if(!interactive())return;
+  endDrag();
+  dragging={el,x:e.clientX,y:e.clientY,id:e.pointerId};
+  $('board').setPointerCapture(e.pointerId);
+};
+function tileAt(e){return document.elementFromPoint(e.clientX,e.clientY)?.closest('.square');}
+$('board').onpointermove=e=>{
+  const d=dragging;
+  if(!d||d.id!==e.pointerId||!d.el.classList.contains('own'))return;
+  if(!d.ghost&&Math.hypot(d.x-e.clientX,d.y-e.clientY)>5){
+    selected=+d.el.dataset.sq;board();
+    const man=d.el.querySelector('.man');
+    d.ghost=man.cloneNode(true);d.ghost.classList.add('ghost');
+    d.size=d.el.offsetWidth;
+    d.ghost.style.width=d.ghost.style.height=d.size+'px';
+    man.style.opacity='.25';
+    document.body.append(d.ghost);
+  }
+  if(!d.ghost)return;
+  d.ghost.style.left=e.clientX-d.size/2+'px';
+  d.ghost.style.top=e.clientY-d.size/2+'px';
+  d.over?.classList.remove('over');
+  d.over=tileAt(e);
+  d.over?.classList.add('over');
+};
+$('board').onpointerup=e=>{
+  if(dragging?.id!==e.pointerId)return;
+  const {el,ghost}=dragging, dest=tileAt(e);
+  endDrag();
+  if(dest && (ghost?dest!==el:dest===el))activate(+dest.dataset.sq);
+};
+$('board').onlostpointercapture=endDrag;
+$('board').onpointercancel=endDrag;
+
+$('copyMoves').onclick=async()=>{
+  const result=historyList.at(-1).result;
+  let text=historyList.slice(1).map(({note},i)=>(i%2?'':(i/2+1)+'. ')+note).join(' ');
+  text+=' '+(!result?'*':result.winner===1?'1-0':result.winner===-1?'0-1':'1/2-1/2');
+  try {await navigator.clipboard.writeText(text);announce('Game notation copied');}
+  catch {window.prompt('Copy game notation',text);}
+};
+for(const el of $('difficulty').children) {
+  const n=+el.dataset.level;
+  el.insertAdjacentHTML('afterbegin','<span aria-hidden="true" class="bars">'+[0,1,2].map(i=>'<i class="'+(i>n?'dim':'')+'"></i>').join('')+'</span>');
+  el.onclick=()=>{
+    if(level===n)return;
+    level=n;
+    render();
+    if(thinking?.type==='play') compute('play');
+  };
+}
+$('new').onclick=()=>{
+  $('mode').value=mode;
+  $('level').value=level;
+  $('side').value=human;
+  $('pace').value=pace;
+  $('mode').onchange();
+  $('resetWarn').hidden=!latest();
+  $('setup').showModal();
+};
+$('mode').onchange=()=>{
+  $('sideRow').hidden=$('mode').value!=='ai';
+  $('levelRow').hidden=$('mode').value==='local';
+  $('paceRow').hidden=$('mode').value!=='watch';
+};
+$('newForm').onsubmit=e=>{
+  e.preventDefault();
+  mode=$('mode').value;level=+$('level').value;
+  human=+$('side').value||(Math.random()<.5?1:-1);
+  pace=+$('pace').value;
+  $('setup').close();newGame();
+};
+$('settings').onclick=()=>$('prefs').showModal();
+$('audio').onclick=()=>{prefs.effects=!prefs.effects;updatePrefs();};
+for(const id of Object.keys(prefs)) {
+  $(id).onchange=()=>{
+    prefs[id]=id==='theme'?$(id).value:$(id).checked;
+    updatePrefs();board();
+  };
+}
+for(const button of document.querySelectorAll('.dismiss'))button.onclick=()=>button.closest('dialog').close();
+updatePrefs();newGame();setInterval(clocks,250);
+</script>
+</body>
+</html>

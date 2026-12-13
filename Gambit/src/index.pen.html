@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#111116">
+  <title>Gambit — AI Chess</title>
+  <style>/* STYLE */</style>
+</head>
+<body>
+  <!-- PIECES -->
+  <svg class="defs" aria-hidden="true"><defs>
+    <g id="sound"><path d="M3 9h4l5-4v14l-5-4H3ZM16 8a6 6 0 0 1 0 8M19 5a10 10 0 0 1 0 14"/></g>
+    <g id="muted"><path d="M3 9h4l5-4v14l-5-4H3ZM16 10l5 5m0-5-5 5"/></g>
+    <g id="gear"><path d="m10 2-.6 2.3-2 .9L5.2 4 2.7 8.2l1.8 1.6v4.4l-1.8 1.6L5.2 20l2.2-1.2 2 .9L10 22h4l.6-2.3 2-.9 2.2 1.2 2.5-4.2-1.8-1.6V9.8l1.8-1.6L18.8 4l-2.2 1.2-2-.9L14 2Z"/><circle cx="12" cy="12" r="3.5"/></g>
+    <path id="plus" d="M12 5v14M5 12h14"/>
+    <path id="close" d="M6 6l12 12M18 6 6 18"/>
+    <g id="clock"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></g>
+    <g id="bot"><path d="M12 7V4M3 12H2v4h1m18-4h1v4h-1"/><rect x="4" y="7" width="16" height="13" rx="5"/><path d="M9 13v2m6-2v2"/></g>
+    <g id="person"><circle cx="12" cy="8" r="4"/><path d="M4 20v-1c0-6 16-6 16 0v1"/></g>
+    <g id="levels"><path d="M3 18a10 10 0 1 1 18 0M12 14l5-6"/><circle cx="12" cy="14" r="1.5"/></g>
+    <path id="history" d="M3 5v5h5m-5 0a9 9 0 1 1 1 7M12 7v5l3 2"/>
+    <g id="copy"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5V4a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2v9a1 1 0 0 0 1 1h1"/></g>
+    <path id="first" d="M6 5v14m11-13-6 6 6 6"/>
+    <path id="prev" d="M15 6l-6 6 6 6"/>
+    <path id="next" d="M9 6l6 6-6 6"/>
+    <path id="last" d="M18 5v14M7 6l6 6-6 6"/>
+    <path id="undo" d="M9 5 3 11l6 6M4 11h10q7 0 7 8"/>
+    <path id="hint" d="M9 17c0-3-4-3-4-8a7 7 0 1 1 14 0c0 5-4 5-4 8ZM10 21h4"/>
+    <path id="flip" d="M3 8h17l-4-4M21 16H4l4 4"/>
+    <path id="pause" d="M8 5v14m8-14v14"/>
+    <path id="play" d="M6 4v16l13-8Z"/>
+  </defs></svg>
+  <header>
+    <div class="top">
+      <h1><svg viewBox="0 0 40 42" aria-hidden="true">
+        <path fill="currentColor" d="M15 2l9 4c10 2 14 12 13 25l-1 4H9c0-7 6-10 11-13l1-5-4 5-5 1-4 4-6-5 10-14 4-1Z"/>
+        <path fill="#111116" d="M12 14l5-3-1 4-5 2ZM22 9q14 4 11 22h-4q5-13-7-22Z"/>
+        <path stroke="currentColor" stroke-width="3.7" stroke-linecap="round" d="M9 39h28"/>
+      </svg>Gambit</h1>
+      <nav aria-label="Game menu">
+        <button id="audio" class="icon-btn" aria-label="Mute sound" title="Mute sound">{{sound}}</button>
+        <button id="settings" class="icon-btn" aria-label="Settings" title="Settings">{{gear}}</button>
+        <span class="divider"></span>
+        <button id="new" class="primary">{{plus}} New game</button>
+      </nav>
+    </div>
+  </header>
+  <main>
+    <section class="match" aria-label="Chess game">
+      <div class="player" id="above"></div>
+      <div id="board" role="group" aria-label="Chessboard"></div>
+      <div class="player" id="below"></div>
+    </section>
+    <aside aria-label="Game controls">
+      <section class="hero" aria-live="polite">
+        <!-- LANDSCAPE -->
+        <div><h2 id="status"></h2><p id="detail"></p></div>
+      </section>
+      <section class="panel difficulty">
+        <h3>{{levels}} AI difficulty</h3>
+        <div class="choices" id="difficulty" aria-label="AI difficulty" role="group">
+          <button data-level="0">Easy</button><button data-level="1">Medium</button><button data-level="2">Hard</button>
+        </div>
+      </section>
+      <section class="panel log">
+        <div class="log-title"><h3>{{history}} Move history</h3>
+          <button id="copyMoves" class="icon-btn" title="Copy game notation" aria-label="Copy game notation">{{copy}}</button>
+        </div>
+        <div class="moves" id="moves"></div>
+        <div class="timeline">
+          <button aria-label="Start position" title="Start position" id="goFirst">{{first}}</button>
+          <button aria-label="Previous move" title="Previous move" id="goPrev">{{prev}}</button>
+          <button aria-label="Next move" title="Next move" id="goNext">{{next}}</button>
+          <button aria-label="Latest position" title="Latest position" id="goLast">{{last}}</button>
+        </div>
+      </section>
+      <div class="tools panel">
+        <button id="takeback">{{undo}} Undo</button>
+        <button id="suggest">{{hint}} Hint</button>
+        <button id="rotate">{{flip}} Flip</button>
+      </div>
+    </aside>
+  </main>
+  <dialog id="setup" aria-labelledby="setupTitle">
+    <form id="newForm">
+      <div class="dialog-title"><h2 id="setupTitle">New game</h2><button type="button" class="icon-btn dismiss" aria-label="Close">{{close}}</button></div>
+      <label>Game mode<select id="mode"><option value="ai">Play against Nova</option><option value="local">Two players on this device</option><option value="watch">Computer vs. computer</option></select></label>
+      <label id="sideRow">Play as<select id="side"><option value="1">White</option><option value="-1">Black</option><option value="0">Random</option></select></label>
+      <label id="levelRow">AI difficulty<select id="level"><option value="0">Easy</option><option value="1">Medium</option><option value="2">Hard</option></select></label>
+      <label id="paceRow">Autoplay speed<select id="pace"><option value="1600">Slow</option><option value="850">Normal</option><option value="300">Fast</option><option value="50">Fastest</option></select></label>
+      <p id="resetWarn">Starting a new game will replace this game.</p>
+      <button type="submit" class="primary">Start game</button>
+    </form>
+  </dialog>
+  <dialog id="prefs" aria-labelledby="prefsTitle">
+    <div class="dialog-title"><h2 id="prefsTitle">Settings</h2><button class="icon-btn dismiss" aria-label="Close">{{close}}</button></div>
+    <label>Board theme<select id="theme"><option value="violet">Twilight</option><option value="green">Sage</option><option value="blue">Ocean</option><option value="tan">Walnut</option></select></label>
+    <label>Show legal moves<input id="legal" type="checkbox"></label>
+    <label>Board coordinates<input id="coords" type="checkbox"></label>
+    <label>Sound effects<input id="effects" type="checkbox"></label>
+    <button class="primary dismiss">Done</button>
+  </dialog>
+  <dialog id="promotion" aria-labelledby="promotionTitle">
+    <div class="dialog-title"><h2 id="promotionTitle">Promote pawn</h2><button class="icon-btn dismiss" aria-label="Cancel">{{close}}</button></div>
+    <div id="promoteChoices"></div>
+  </dialog>
+  <div id="toast" role="status" hidden></div>
+  <script>/* ENGINE */</script>
+  <script>/* APP */</script>
+</body>
+</html>
